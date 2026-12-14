@@ -1,0 +1,29 @@
+# ACG Live Studio - Dependencias Fase 1
+# Tecnologías base especificado en MASTER_PLAN.md
+
+# Interfaz gráfica
+PySide6>=6.6.0
+
+# Pruebas
+pytest>=7.0.0
+
+# Ejecutable Windows (para Fase 13)
+# PyInstaller>=6.0.0
+
+# Base de datos (reservado para cuándo se implemente)
+# sqlite3 (incluido en Python estándar)
+
+# TTS (reservado para Fase 6)
+# piper-tts (se añadirá en Fase 6)
+
+# Proveedores TikTok LIVE (Fase 3)
+# TikTokLive (se añadirá en Fase 3)
+
+# Integración OBS (Fase 10)
+# obsws-python (se añadirá en Fase 10)
+
+# Sistema de alertas (Fase 7)
+# (dependencias se añadirán según sea necesario)
+
+# Overlays (Fase 9)
+# (dependencias se añadirán según sea necesario)

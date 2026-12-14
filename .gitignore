@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*~
+.vue/
+.env.local
+!.env.example
+
+# Virtual environments
+venv/
+env/
+ENV/
+
+# Distribution
+build/
+dist/
+*.exe
+*.msi
+*.whl
+*.tar.gz
+
+# Installer logs
+pip-log.txt
+pip-delete-this-d-file.txt
+
+# Unit test / coverage reports
+htmlcov/
+.coverage
+.tox/
+nosetests3/
+
+# Sensitive data
+*.env
+.env.example
+
+# IDE specific
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS specific
+.DS_Store
+Thumbs.db
