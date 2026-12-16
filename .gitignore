@@ -1,45 +1,66 @@
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 *~
-.vue/
-.env.local
-!.env.example
+*.egg-info/
+.eggs/
 
 # Virtual environments
 venv/
 env/
 ENV/
+.venv/
 
-# Distribution
+# Build / distribución (NO se sube)
 build/
 dist/
+*.spec
 *.exe
 *.msi
 *.whl
 *.tar.gz
+*.zip
+
+# Base de datos local
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+acg_live_studio.db
+
+# Logs
+logs/
+*.log
+
+# Entorno / secretos
+.env
+.env.local
+*.env
+*.pem
+*.key
+
+# Assets pesados (voces y sonidos: el usuario los importa)
+assets/voices/*.onnx
+assets/voices/*.onnx.json
+assets/sounds/*
+!assets/sounds/.gitkeep
+!assets/voices/.gitkeep
 
 # Installer logs
 pip-log.txt
-pip-delete-this-d-file.txt
 
-# Unit test / coverage reports
+# Tests / coverage
 htmlcov/
 .coverage
 .tox/
 nosetests3/
 
-# Sensitive data
-*.env
-.env.example
-
-# IDE specific
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# OS specific
+# OS
 .DS_Store
 Thumbs.db

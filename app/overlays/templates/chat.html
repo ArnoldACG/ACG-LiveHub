@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Overlay - Chat</title>
+    <style>
+        html, body {
+            margin: 0; padding: 0; background: transparent;
+            overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #container {
+            width: 100vw; height: 100vh;
+            padding: 20px; box-sizing: border-box;
+            display: flex; flex-direction: column; justify-content: flex-end;
+        }
+        .chat-message {
+            background: rgba(30, 30, 30, 0.85);
+            border-left: 4px solid #81c784;
+            border-radius: 6px;
+            padding: 8px 14px;
+            margin-top: 6px;
+            color: #e0e0e0;
+            font-size: 15px;
+            animation: slideIn 0.3s ease-out;
+            max-width: 90%;
+        }
+        .username {
+            font-weight: bold;
+            color: #ce91d8;
+            margin-right: 6px;
+        }
+        .message { color: #e0e0e0; }
+        @keyframes slideIn {
+            from { transform: translateX(-30px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <script>
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        ws.onopen = () => console.log('[Overlay chat] conectado');
+        ws.onmessage = (e) => {
+            try {
+                const event = JSON.parse(e.data);
+                if (event.type === 'comment') {
+                    addMessage(event.username || 'alguien', event.message || '');
+                }
+            } catch (err) { console.error(err); }
+        };
+        function addMessage(username, message) {
+            const container = document.getElementById('container');
+            const div = document.createElement('div');
+            div.className = 'chat-message';
+            div.innerHTML = `
+                <span class="username">${esc(username)}:</span>
+                <span class="message">${esc(message)}</span>
+            `;
+            container.appendChild(div);
+            while (container.children.length > 8) {
+                container.removeChild(container.firstChild);
+            }
+        }
+        function esc(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

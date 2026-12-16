@@ -1,29 +1,47 @@
-"""ACG Live Studio - Aplicación de escritorio para notificaciones e interacción de TikTok LIVE.
+"""ACG LiveHub - Punto de entrada.
 
-Módulo Fase 1: Preparación del entorno y estructura.
-Este archivo abre una ventana vacía de PySide6 y cierra limpiamente.
+Usa qasync para integrar asyncio con Qt.
+Configura logging global antes de arrancar.
 """
 
 import sys
-from PySide6.QtWidgets import QApplication, QMainWindow
+import asyncio
+import logging
+import os
 
+from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QIcon
+from qasync import QEventLoop
 
-class MainWindow(QMainWindow):
-    """Ventana principal vacía de ACG Live Studio."""
-
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("ACG Live Studio")
-        self.resize(1200, 800)
-        # Ventana vacía - la interfaz completa se añadirá en fases posteriores
+from app.utils.logger import setup_logging
+from app.utils.paths import get_resource_path
 
 
 def main():
-    """Punto de entrada de la aplicación."""
+    setup_logging()
+    logger = logging.getLogger(__name__)
+    logger.info("ACG LiveHub arrancando...")
+
+    from app.ui.main_window import MainWindow
+
     app = QApplication(sys.argv)
+
+    # Icono de la app (con get_resource_path para que funcione empaquetado)
+    icon_path = get_resource_path(os.path.join("assets", "icons", "acg_livehub.ico"))
+    if os.path.isfile(icon_path):
+        app.setWindowIcon(QIcon(icon_path))
+
+    loop = QEventLoop(app)
+    asyncio.set_event_loop(loop)
+
     window = MainWindow()
     window.show()
-    sys.exit(app.exec())
+    logger.info("MainWindow mostrada")
+
+    with loop:
+        loop.run_forever()
+
+    logger.info("ACG LiveHub cerrada")
 
 
 if __name__ == "__main__":

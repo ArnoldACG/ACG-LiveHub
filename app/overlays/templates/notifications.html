@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Overlay - Notificaciones</title>
+    <style>
+        :root {
+            --bg-color: rgba(37, 37, 38, 0.92);
+            --text-color: #e0e0e0;
+            --username-color: #ce91d8;
+            --follower-color: #81c784;
+            --gift-color: #ff9800;
+            --share-color: #81a1ff;
+        }
+        html, body {
+            margin: 0; padding: 0; background: transparent;
+            overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #container {
+            width: 100vw; height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        .notification {
+            background: var(--bg-color);
+            border-radius: 12px;
+            padding: 18px 28px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
+            color: var(--text-color);
+            text-align: center;
+            min-width: 320px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation: slideIn 0.4s ease-out;
+        }
+        .notification.exit {
+            animation: fadeOut 0.4s ease-in forwards;
+        }
+        .notification.follower { border: 2px solid var(--follower-color); }
+        .notification.gift { border: 2px solid var(--gift-color); }
+        .notification.share { border: 2px solid var(--share-color); }
+
+        .icon { font-size: 42px; margin-bottom: 6px; }
+        .title { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
+        .notification.follower .title { color: var(--follower-color); }
+        .notification.gift .title { color: var(--gift-color); }
+        .notification.share .title { color: var(--share-color); }
+
+        .username { font-size: 22px; font-weight: bold; color: var(--username-color); }
+        .extra { font-size: 18px; margin-top: 4px; color: var(--follower-color); }
+
+        @keyframes slideIn {
+            from { transform: translate(-50%, -100%); opacity: 0; }
+            to { transform: translate(-50%, -50%); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            to { transform: translate(-50%, -50%); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const showParam = params.get('show') || 'follower,gift,share';
+        const showZones = showParam.split(',').map(s => s.trim()).filter(Boolean);
+
+        // Duración de cada notificación en ms (configurable con ?duration=3000)
+        const durationParam = params.get('duration');
+        const DURATION_MS = durationParam ? parseInt(durationParam, 10) : 3000;
+        const FADE_MS = 400;
+
+        // Cola de notificaciones
+        const queue = [];
+        let showing = false;
+
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        ws.onopen = () => console.log('[Overlay notifications] conectado');
+        ws.onmessage = (e) => {
+            try {
+                const event = JSON.parse(e.data);
+                if (!showZones.includes(event.type)) return;
+                if (event.type === 'follower' || event.type === 'gift' || event.type === 'share') {
+                    queue.push(event);
+                    processQueue();
+                }
+            } catch (err) { console.error(err); }
+        };
+
+        function processQueue() {
+            if (showing) return;
+            if (queue.length === 0) return;
+            showing = true;
+            const event = queue.shift();
+            showNotification(event);
+        }
+
+        function showNotification(event) {
+            const container = document.getElementById('container');
+
+            // Crear el div
+            const div = document.createElement('div');
+            div.className = `notification ${event.type}`;
+
+            let icon = '', title = '', extra = '';
+            if (event.type === 'follower') {
+                icon = '👤';
+                title = '¡Nuevo seguidor!';
+            } else if (event.type === 'gift') {
+                icon = '🎁';
+                title = '¡Regalo recibido!';
+                const count = event.gift_count > 1 ? ` x${event.gift_count}` : '';
+                extra = `${event.gift_name || 'regalo'}${count}`;
+            } else if (event.type === 'share') {
+                icon = '🔗';
+                title = '¡Compartió el stream!';
+            }
+
+            const extraHtml = extra ? `<div class="extra">${esc(extra)}</div>` : '';
+            div.innerHTML = `
+                <div class="icon">${icon}</div>
+                <div class="title">${esc(title)}</div>
+                <div class="username">${esc(event.username || 'alguien')}</div>
+                ${extraHtml}
+            `;
+
+            // Añadir al contenedor (si había una, la quitamos)
+            container.innerHTML = '';
+            container.appendChild(div);
+
+            // Después de DURATION_MS, hacer fadeOut y pasar a la siguiente
+            setTimeout(() => {
+                div.classList.add('exit');
+                setTimeout(() => {
+                    if (container.contains(div)) {
+                        container.removeChild(div);
+                    }
+                    showing = false;
+                    processQueue();  // siguiente
+                }, FADE_MS);
+            }, DURATION_MS);
+        }
+
+        function esc(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

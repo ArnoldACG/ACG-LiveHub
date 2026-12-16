@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Overlay - Likes</title>
+    <style>
+        html, body {
+            margin: 0; padding: 0; background: transparent;
+            overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #container {
+            width: 100vw; height: 100vh;
+            display: flex; align-items: flex-end; justify-content: center;
+            padding-bottom: 40px; box-sizing: border-box;
+        }
+        .notification {
+            background: rgba(37, 37, 38, 0.92);
+            border: 2px solid #e57373;
+            border-radius: 12px;
+            padding: 14px 24px;
+            box-shadow: 0 0 20px rgba(229, 115, 115, 0.6);
+            color: #e0e0e0;
+            text-align: center;
+            min-width: 280px;
+            animation: popIn 0.3s ease-out, fadeOut 0.4s ease-in 3.6s forwards;
+        }
+        .icon { font-size: 36px; margin-bottom: 4px; }
+        .title { font-size: 16px; font-weight: bold; color: #e57373; }
+        .username { font-size: 18px; font-weight: bold; color: #ce91d8; margin-top: 2px; }
+        .likes { font-size: 16px; color: #81c784; }
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes fadeOut {
+            to { opacity: 0; transform: scale(0.9); }
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <script>
+        const ws = new WebSocket(`ws://${window.location.host}/ws`);
+        ws.onopen = () => console.log('[Overlay likes] conectado');
+        ws.onmessage = (e) => {
+            try {
+                const event = JSON.parse(e.data);
+                if (event.type === 'like') {
+                    showNotification(event.username || 'alguien', event.likes_count || 1);
+                }
+            } catch (err) { console.error(err); }
+        };
+        function showNotification(username, likes) {
+            const container = document.getElementById('container');
+            const div = document.createElement('div');
+            div.className = 'notification';
+            div.innerHTML = `
+                <div class="icon">❤️</div>
+                <div class="title">¡Likes!</div>
+                <div class="username">${esc(username)}</div>
+                <div class="likes">+${likes} likes</div>
+            `;
+            container.innerHTML = '';
+            container.appendChild(div);
+            setTimeout(() => { if (container.contains(div)) container.innerHTML = ''; }, 4500);
+        }
+        function esc(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
