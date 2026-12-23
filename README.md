@@ -79,8 +79,6 @@ Las voces (`.onnx` + `.onnx.json`) se importan desde la app:
 Voces recomendadas (español):
 - `es_AR-daniela-high` (argentina, femenina, calidad alta)
 - `es_MX-claude-high` (mexicana, femenina, calidad alta)
-- `es_ES-sharvard-medium` (española, masculina/femenina, calidad media)
-- `es_ES-davefx-medium` (española, masculina, CC0)
 
 Descárgalas desde [Hugging Face - rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices).
 
