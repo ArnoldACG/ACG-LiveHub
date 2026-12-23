@@ -218,7 +218,7 @@ En las plantillas de texto de alertas y automatizaciones puedes usar:
 
 ## Licencia
 
-ACG LiveHub se distribuye bajo la licencia **AGPL-3.0**. Ver [LICENSE](LICENSE) para más detalles.
+ACG LiveHub se distribuye bajo la licencia **MIT License**. Ver [LICENSE](LICENSE) para más detalles.
 
 ---
 
