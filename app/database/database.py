@@ -112,6 +112,19 @@ class Database:
                     shares INTEGER DEFAULT 0
                 )
             """)
+            c.execute("""
+                CREATE TABLE IF NOT EXISTS platform_tts_config (
+                    platform TEXT PRIMARY KEY,
+                    enabled INTEGER DEFAULT 1,
+                    use_global INTEGER DEFAULT 1,
+                    voice_model TEXT,
+                    length_scale REAL DEFAULT 1.3,
+                    noise_scale REAL DEFAULT 0.3,
+                    noise_w REAL DEFAULT 0.4,
+                    volume REAL DEFAULT 1.0,
+                    speaker INTEGER DEFAULT 0
+                )
+            """)
             c.execute("INSERT OR IGNORE INTO tts_config (id) VALUES (1)")
             self._conn.commit()
 
@@ -147,6 +160,42 @@ class Database:
         with self._lock:
             c = self._conn.cursor()
             c.execute(f"UPDATE tts_config SET {fields} WHERE id = 1", values)
+            self._conn.commit()
+
+    # --- Platform TTS config ---
+
+    def get_platform_tts_config(self, platform: str) -> dict:
+        with self._lock:
+            c = self._conn.cursor()
+            c.execute("SELECT * FROM platform_tts_config WHERE platform = ?", (platform.lower(),))
+            row = c.fetchone()
+            return dict(row) if row else {}
+
+    def get_all_platform_tts_configs(self) -> list[dict]:
+        with self._lock:
+            c = self._conn.cursor()
+            c.execute("SELECT * FROM platform_tts_config")
+            return [dict(row) for row in c.fetchall()]
+
+    def save_platform_tts_config(self, platform: str, **kwargs):
+        platform = platform.lower()
+        with self._lock:
+            c = self._conn.cursor()
+            c.execute("SELECT platform FROM platform_tts_config WHERE platform = ?", (platform,))
+            row = c.fetchone()
+            if row:
+                if not kwargs:
+                    return
+                fields = ", ".join(f"{k} = ?" for k in kwargs.keys())
+                values = list(kwargs.values()) + [platform]
+                c.execute(f"UPDATE platform_tts_config SET {fields} WHERE platform = ?", values)
+            else:
+                cols = ["platform"] + list(kwargs.keys())
+                placeholders = ", ".join(["?"] * len(cols))
+                c.execute(
+                    f"INSERT INTO platform_tts_config ({', '.join(cols)}) VALUES ({placeholders})",
+                    [platform] + list(kwargs.values()),
+                )
             self._conn.commit()
 
     # --- Filtros ---
@@ -388,5 +437,7 @@ class Database:
             self._conn.commit()
 
     def close(self):
-        if self._conn:
-            self._conn.close()
+        with self._lock:
+            if self._conn:
+                self._conn.close()
+                self._conn = None

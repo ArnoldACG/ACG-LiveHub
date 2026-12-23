@@ -52,6 +52,7 @@ class TtsManager(QObject):
         self.ignored_users: set[str] = set()
         self.filtered_words: set[str] = set()
         self.priority_users: set[str] = set()
+        self.chat_filter: str = "all"  # "all", "subs", "subs_mods"
 
         self._last_event: dict | None = None
         self._worker_task: asyncio.Task | None = None
@@ -67,8 +68,6 @@ class TtsManager(QObject):
             self._load_from_db()
 
         self._start_worker()
-
-    # --- Persistencia ---
 
     def _load_from_db(self):
         try:
@@ -101,6 +100,8 @@ class TtsManager(QObject):
             self.ignored_users = set(u.lower() for u in ignored)
             self.filtered_words = set(w.lower() for w in filtered)
             self.priority_users = set(u.lower() for u in priority)
+
+            self.chat_filter = self.database.get_setting("chat_filter", "all")
         except Exception as e:
             print(f"[TtsManager] error cargando config: {e}")
 
@@ -111,8 +112,6 @@ class TtsManager(QObject):
             self.database.save_tts_config(**kwargs)
         except Exception as e:
             print(f"[TtsManager] error guardando config: {e}")
-
-    # --- Configuración general ---
 
     def set_enabled(self, enabled: bool):
         self.enabled = enabled
@@ -141,7 +140,11 @@ class TtsManager(QObject):
         if self.database:
             self.database.set_filters("priority_users", users)
 
-    # --- Cola ---
+    def set_chat_filter(self, mode: str):
+        """mode: 'all', 'subs', 'subs_mods'"""
+        self.chat_filter = mode
+        if self.database:
+            self.database.set_setting("chat_filter", mode)
 
     def set_queue_max_size(self, size: int):
         self.queue.set_max_size(size)
@@ -168,8 +171,6 @@ class TtsManager(QObject):
     def get_stats(self) -> dict:
         return self.queue.get_stats()
 
-    # --- Audio ---
-
     def set_global_volume(self, volume: float):
         self.engine.set_global_volume(volume)
         self._save_to_db(global_volume=volume)
@@ -183,8 +184,6 @@ class TtsManager(QObject):
         self.output_devices_changed.emit(devices)
         return devices
 
-    # --- Voice config ---
-
     def set_voice_model(self, model_path: str):
         self.engine.voice_config["model"] = model_path
         self._save_to_db(voice_model=model_path)
@@ -194,13 +193,10 @@ class TtsManager(QObject):
             self.engine.voice_config[key] = value
             self._save_to_db(**{key: value})
 
-    # --- Gestión de voces (importar/eliminar) ---
-
     def list_voices(self) -> list:
         return self.engine.list_voices()
 
     def import_voice(self, onnx_path: str, json_path: str | None = None) -> bool:
-        """Copia una voz (onnx + json) a assets/voices/ y recarga la lista."""
         import shutil
         import os
         try:
@@ -221,7 +217,6 @@ class TtsManager(QObject):
             return False
 
     def delete_voice(self, voice_name: str) -> bool:
-        """Elimina una voz (onnx + json) de assets/voices/."""
         import os
         try:
             voices_dir = "assets/voices"
@@ -237,14 +232,10 @@ class TtsManager(QObject):
             print(f"[TtsManager] error eliminando voz: {e}")
             return False
 
-    # --- Conexión ---
-
     def on_connection_state(self, state: str):
         if state == "conectado":
             self._connected_at = time.time()
             self._recent_messages.clear()
-
-    # --- Recibir eventos ---
 
     def on_event(self, event: dict):
         if not self.enabled:
@@ -255,6 +246,12 @@ class TtsManager(QObject):
 
         ev_type = event.get("type", "")
         if ev_type != "comment":
+            return
+
+        # Filtro por rol
+        if self.chat_filter == "subs" and not event.get("is_subscriber", False):
+            return
+        if self.chat_filter == "subs_mods" and not (event.get("is_subscriber", False) or event.get("is_moderator", False)):
             return
 
         message = event.get("message", "") or ""
@@ -298,8 +295,6 @@ class TtsManager(QObject):
         self.queue_size_changed.emit(self.queue.size())
         self.stats_changed.emit(self.queue.get_stats())
 
-    # --- Controles ---
-
     def pause(self):
         self.queue.pause()
 
@@ -324,8 +319,6 @@ class TtsManager(QObject):
 
     def stop_speaking(self):
         self.engine.stop()
-
-    # --- Worker ---
 
     def _start_worker(self):
         try:

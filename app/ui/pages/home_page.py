@@ -1,6 +1,6 @@
 """Página de INICIO - Fase 13.
 
-Dashboard con resumen de sesión, botones rápidos y donaciones.
+Dashboard con resumen de sesión, botones rápidos, donaciones y enlaces.
 """
 
 import os
@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, Signal, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QPixmap
 
 from app.utils.paths import get_resource_path
+from app.utils.version import VERSION
 
 
 class HomePage(QWidget):
@@ -32,7 +33,6 @@ class HomePage(QWidget):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(15)
 
-        # Cabecera con logo + título
         header = QHBoxLayout()
 
         self.logo_label = QLabel()
@@ -49,7 +49,7 @@ class HomePage(QWidget):
         title.setStyleSheet("color: #e0e0e0; font-size: 26px; font-weight: bold;")
         title_layout.addWidget(title)
 
-        subtitle = QLabel("Notificaciones e interacción para TikTok LIVE")
+        subtitle = QLabel(f"Notificaciones e interacción para TikTok LIVE  ·  v{VERSION}")
         subtitle.setStyleSheet("color: #bfbfbf; font-size: 14px;")
         title_layout.addWidget(subtitle)
         header.addLayout(title_layout)
@@ -126,6 +126,11 @@ class HomePage(QWidget):
         self.donate_btn.clicked.connect(self._on_donate)
         btn_row.addWidget(self.donate_btn)
 
+        self.github_btn = QPushButton("Ver en GitHub")
+        self.github_btn.setFixedHeight(36)
+        self.github_btn.clicked.connect(self._on_github)
+        btn_row.addWidget(self.github_btn)
+
         self.copy_link_btn = QPushButton("Copiar enlace")
         self.copy_link_btn.setFixedHeight(36)
         self.copy_link_btn.clicked.connect(self._on_copy_link)
@@ -144,6 +149,11 @@ class HomePage(QWidget):
 
     def _on_donate(self):
         url = "https://ko-fi.com/arnoldacg"
+        QDesktopServices.openUrl(QUrl(url))
+        self.donate_status.setText(f"Abriendo {url}")
+
+    def _on_github(self):
+        url = "https://github.com/ArnoldACG/ACG-LiveHub"
         QDesktopServices.openUrl(QUrl(url))
         self.donate_status.setText(f"Abriendo {url}")
 

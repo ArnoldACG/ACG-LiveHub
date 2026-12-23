@@ -26,6 +26,7 @@ class QueueItem:
     priority: int = 0
     timestamp: float = field(default_factory=time.time)
     event: Optional[dict] = None
+    voice_config: Optional[dict] = None
 
 
 class TtsQueue:

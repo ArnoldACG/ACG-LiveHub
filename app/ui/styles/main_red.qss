@@ -1,0 +1,43 @@
+/* ACG LiveHub - Tema oscuro rojo */
+* { font-family: "Segoe UI", "Arial", sans-serif; font-size: 13px; color: #e0e0e0; }
+QMainWindow, QWidget { background-color: #1f1a1a; color: #e0e0e0; }
+QLabel { color: #e0e0e0; background-color: transparent; }
+QGroupBox { background-color: #302323; border: 1px solid #4a3a3a; border-radius: 6px; margin-top: 14px; padding-top: 10px; padding-bottom: 8px; padding-left: 8px; padding-right: 8px; color: #bfbfbf; font-weight: bold; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 10px; padding: 0 6px; color: #e57373; background-color: #302323; }
+QLineEdit, QTextEdit, QPlainTextEdit { background-color: #1a1414; color: #e0e0e0; border: 1px solid #4a3a3a; border-radius: 4px; padding: 6px 8px; selection-background-color: #e57373; selection-color: #ffffff; }
+QLineEdit:focus, QTextEdit:focus { border: 1px solid #e57373; }
+QLineEdit:disabled { background-color: #2a1f1f; color: #6b6b6b; }
+QSpinBox, QDoubleSpinBox { background-color: #1a1414; color: #e0e0e0; border: 1px solid #4a3a3a; border-radius: 4px; padding: 4px 6px; min-height: 22px; }
+QSpinBox:focus, QDoubleSpinBox:focus { border: 1px solid #e57373; }
+QComboBox { background-color: #1a1414; color: #e0e0e0; border: 1px solid #4a3a3a; border-radius: 4px; padding: 4px 8px; min-height: 24px; }
+QComboBox:focus { border: 1px solid #e57373; }
+QComboBox::drop-down { border: none; width: 20px; }
+QComboBox::down-arrow { image: none; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #bfbfbf; margin-right: 6px; }
+QComboBox QAbstractItemView { background-color: #302323; color: #e0e0e0; border: 1px solid #4a3a3a; selection-background-color: #e57373; selection-color: #ffffff; outline: none; }
+QPushButton { background-color: #4a3a3a; color: #e0e0e0; border: 1px solid #5a4a4a; border-radius: 4px; padding: 6px 14px; min-height: 20px; font-weight: 500; }
+QPushButton:hover { background-color: #5a4a4a; border: 1px solid #e57373; }
+QPushButton:pressed { background-color: #e57373; color: #ffffff; }
+QPushButton:disabled { background-color: #2a1f1f; color: #6b6b6b; border: 1px solid #4a3a3a; }
+QPushButton:checked { background-color: #e57373; color: #ffffff; border: 1px solid #ef9a9a; }
+QCheckBox { color: #e0e0e0; spacing: 8px; }
+QCheckBox::indicator { width: 16px; height: 16px; border: 1px solid #5a4a4a; border-radius: 3px; background-color: #1a1414; }
+QCheckBox::indicator:hover { border: 1px solid #e57373; }
+QCheckBox::indicator:checked { background-color: #e57373; border: 1px solid #e57373; }
+QListWidget { background-color: #1a1414; color: #e0e0e0; border: 1px solid #4a3a3a; border-radius: 4px; outline: none; padding: 4px; }
+QListWidget::item { padding: 6px 8px; border-radius: 3px; }
+QListWidget::item:hover { background-color: #4a3a3a; }
+QListWidget::item:selected { background-color: #e57373; color: #ffffff; }
+QScrollArea { background-color: transparent; border: none; }
+QScrollBar:vertical { background-color: #1a1414; width: 10px; border-radius: 5px; }
+QScrollBar::handle:vertical { background-color: #5a4a4a; border-radius: 5px; min-height: 20px; }
+QScrollBar::handle:vertical:hover { background-color: #e57373; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:horizontal { background-color: #1a1414; height: 10px; border-radius: 5px; }
+QScrollBar::handle:horizontal { background-color: #5a4a4a; border-radius: 5px; min-width: 20px; }
+QScrollBar::handle:horizontal:hover { background-color: #e57373; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; }
+QSlider::groove:horizontal { height: 4px; background-color: #4a3a3a; border-radius: 2px; }
+QSlider::handle:horizontal { background-color: #e57373; width: 14px; height: 14px; margin: -5px 0; border-radius: 7px; }
+QSlider::handle:horizontal:hover { background-color: #ef9a9a; }
+QDialog { background-color: #1f1a1a; }
+QToolTip { background-color: #302323; color: #e0e0e0; border: 1px solid #e57373; padding: 4px 8px; border-radius: 4px; }

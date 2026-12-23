@@ -18,7 +18,7 @@ class Sidebar(QWidget):
 
         module_buttons = [
             ("INICIO", "Vista general"),
-            ("CONEXIÓN", "TikTok LIVE"),
+            ("CONEXIÓN", "TikTok, Twitch y Kick"),
             ("CHAT", "Comentarios"),
             ("VOCES", "Motor TTS"),
             ("ALERTAS", "Alertas y sonidos"),
@@ -27,6 +27,7 @@ class Sidebar(QWidget):
             ("OVERLAYS", "Notificaciones visuales"),
             ("ESTADÍSTICAS", "Panel de datos"),
             ("CONFIGURACIÓN", "Preferencias"),
+            ("CRONÓMETRO", "Cronómetro extensible (Subathon)"),
         ]
 
         self.buttons = []

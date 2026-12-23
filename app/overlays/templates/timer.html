@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Overlay - Cronómetro</title>
+    <style>
+        html, body {
+            margin: 0; padding: 0; background: transparent;
+            overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif;
+        }
+        #container {
+            width: 100vw; height: 100vh;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+        }
+        #timer-box {
+            background: rgba(25, 25, 28, 0.88);
+            border: 2px solid #81c784;
+            border-radius: 14px;
+            padding: 14px 32px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.55);
+        }
+        #timer-box.paused { border-color: #ff9800; }
+        #timer {
+            font-size: 56px;
+            font-weight: bold;
+            color: #ffffff;
+            letter-spacing: 3px;
+            font-variant-numeric: tabular-nums;
+        }
+        #delta {
+            font-size: 18px;
+            color: #81c784;
+            min-height: 22px;
+            margin-top: 4px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #delta.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="timer-box">
+            <div id="timer">01:00:00</div>
+            <div id="delta"></div>
+        </div>
+    </div>
+    <script>
+        const timerEl = document.getElementById('timer');
+        const boxEl = document.getElementById('timer-box');
+        const deltaEl = document.getElementById('delta');
+        let deltaTimeout = null;
+
+        function connect() {
+            const ws = new WebSocket(`ws://${window.location.host}/ws`);
+            ws.onmessage = (e) => {
+                try {
+                    const data = JSON.parse(e.data);
+                    if (data.type !== 'timer_update') return;
+                    timerEl.textContent = data.formatted || '00:00:00';
+                    boxEl.classList.toggle('paused', !data.running);
+                    if (data.last_add && data.last_add > 0) {
+                        const txt = data.last_reason
+                            ? `+${data.last_add}s · ${data.last_reason}`
+                            : `+${data.last_add}s`;
+                        deltaEl.textContent = txt;
+                        deltaEl.classList.add('show');
+                        clearTimeout(deltaTimeout);
+                        deltaTimeout = setTimeout(() => deltaEl.classList.remove('show'), 3500);
+                    }
+                } catch (err) { console.error(err); }
+            };
+            ws.onclose = () => setTimeout(connect, 2000);
+        }
+        connect();
+    </script>
+</body>
+</html>

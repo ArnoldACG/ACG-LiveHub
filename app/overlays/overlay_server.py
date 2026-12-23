@@ -49,6 +49,7 @@ class OverlayServer(QObject):
             self._app.router.add_get("/overlay/notifications", self._handle_notifications)
             self._app.router.add_get("/overlay/like", self._handle_like)
             self._app.router.add_get("/overlay/chat", self._handle_chat)
+            self._app.router.add_get("/overlay/timer", self._handle_timer)
             self._app.router.add_get("/ws", self._handle_ws)
             self._app.router.add_get("/health", self._handle_health)
 
@@ -103,6 +104,9 @@ class OverlayServer(QObject):
     async def _handle_chat(self, request):
         return await self._serve_template("chat")
 
+    async def _handle_timer(self, request):
+        return await self._serve_template("timer")
+
     async def _handle_index(self, request):
         html = (
             "<html><body style='background:#1e1e1e;color:#e0e0e0;font-family:sans-serif;padding:40px'>"
@@ -112,6 +116,7 @@ class OverlayServer(QObject):
             "<li><a href='/overlay/notifications?show=follower,gift,share' style='color:#81c784'>/overlay/notifications</a> (follower, gift, share)</li>"
             "<li><a href='/overlay/like' style='color:#81c784'>/overlay/like</a> (likes)</li>"
             "<li><a href='/overlay/chat' style='color:#81c784'>/overlay/chat</a> (chat)</li>"
+            "<li><a href='/overlay/timer' style='color:#81c784'>/overlay/timer</a> (cronómetro extensible)</li>"
             "<li><a href='/ws' style='color:#81c784'>/ws</a> (WebSocket)</li>"
             "<li><a href='/health' style='color:#81c784'>/health</a></li>"
             "</ul>"
@@ -146,7 +151,7 @@ class OverlayServer(QObject):
     async def broadcast(self, event: dict):
         if not self._websockets:
             return
-        message = json.dumps(event)
+        message = json.dumps(event, default=str)
         dead = set()
         for ws in list(self._websockets):
             try:

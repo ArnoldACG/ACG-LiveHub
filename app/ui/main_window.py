@@ -1,6 +1,7 @@
 """MainWindow principal de ACG LIVEHUB - Fase 13.
 
 Crea todos los servicios globales e integra HomePage, StatisticsPage, SettingsPage.
+Carga el tema de SQLite y permite cambiarlo en caliente.
 """
 
 import sys
@@ -25,6 +26,7 @@ from app.ui.pages.automation_page import AutomationPage
 from app.ui.pages.overlays_page import OverlaysPage
 from app.ui.pages.statistics_page import StatisticsPage
 from app.ui.pages.settings_page import SettingsPage
+from app.ui.pages.timer_page import TimerPage
 from app.tts.tts_manager import TtsManager
 from app.database.database import Database
 from app.alerts.sound_manager import SoundManager
@@ -33,6 +35,11 @@ from app.automation.action_manager import ActionManager
 from app.automation.rule_engine import RuleEngine
 from app.overlays.overlay_server import OverlayServer
 from app.core.stats_manager import StatsManager
+from app.core.timer_manager import TimerManager
+from app.providers.provider_manager import ProviderManager
+from app.providers.tiktok.tiktok_provider import TikTokProvider
+from app.providers.twitch.twitch_provider import TwitchProvider
+from app.providers.kick.kick_provider import KickProvider
 from app.utils.paths import get_resource_path
 
 logger = logging.getLogger(__name__)
@@ -43,7 +50,8 @@ class MainWindow(QMainWindow):
 
     MODULES = [
         "INICIO", "CONEXIÓN", "CHAT", "VOCES", "ALERTAS",
-        "SONIDOS", "AUTOMATIZACIONES", "OVERLAYS", "ESTADÍSTICAS", "CONFIGURACIÓN"
+        "SONIDOS", "AUTOMATIZACIONES", "OVERLAYS", "ESTADÍSTICAS",
+        "CONFIGURACIÓN", "CRONÓMETRO"
     ]
 
     def __init__(self):
@@ -51,10 +59,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("ACG LIVEHUB")
         self.resize(1200, 800)
 
-        self._load_stylesheet()
-
         self._current_streamer = ""
 
+        # Servicios globales (database primero, para leer el tema)
         self.database = Database()
         self.tts_manager = TtsManager(database=self.database)
         self.sound_manager = SoundManager()
@@ -73,6 +80,17 @@ class MainWindow(QMainWindow):
         )
         self.overlay_server = OverlayServer(host="127.0.0.1", port=8080)
         self.stats_manager = StatsManager(database=self.database)
+        self.timer_manager = TimerManager(database=self.database)
+        self.timer_manager.time_updated.connect(self._send_to_overlay)
+        self.timer_manager.time_updated.emit(self.timer_manager.get_state())
+        self.provider_manager = ProviderManager()
+        self.provider_manager.register_provider("tiktok", TikTokProvider())
+        self.provider_manager.register_provider("twitch", TwitchProvider())
+        self.provider_manager.register_provider("kick", KickProvider())
+        self.provider_manager.any_connected_changed.connect(self._on_any_connected_changed)
+
+        # Cargar tema (ya podemos leer de SQLite)
+        self._load_stylesheet()
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -97,13 +115,16 @@ class MainWindow(QMainWindow):
         self.home_page = HomePage(stats_manager=self.stats_manager)
         self.home_page.navigate_to.connect(self._set_page)
 
-        self.connection_page = ConnectionPage(tts_manager=self.tts_manager)
+        self.connection_page = ConnectionPage(
+            tts_manager=self.tts_manager,
+            provider_manager=self.provider_manager,
+        )
         self.connection_page.connection_state_changed.connect(self._on_connection_state)
         self.connection_page.connection_username_changed.connect(self._on_connection_username)
         self.connection_page.connection_state_changed.connect(self.tts_manager.on_connection_state)
 
         self.chat_page = ChatPage(tts_manager=self.tts_manager, database=self.database)
-        self.connection_page.event_received.connect(self.chat_page.on_event)
+        self.provider_manager.event_received.connect(self.chat_page.on_event)
 
         self.voices_page = VoicesPage(tts_manager=self.tts_manager, database=self.database)
         self.sounds_page = SoundsPage(sound_manager=self.sound_manager)
@@ -126,11 +147,17 @@ class MainWindow(QMainWindow):
             tts_manager=self.tts_manager,
             alert_manager=self.alert_manager,
         )
+        self.settings_page.theme_changed.connect(self._load_stylesheet)
+        self.timer_page = TimerPage(
+            timer_manager=self.timer_manager,
+            overlay_server=self.overlay_server,
+        )
 
-        self.connection_page.event_received.connect(self.alert_manager.on_event)
-        self.connection_page.event_received.connect(self.rule_engine.on_event)
-        self.connection_page.event_received.connect(self._send_to_overlay)
-        self.connection_page.event_received.connect(self.stats_manager.on_event)
+        self.provider_manager.event_received.connect(self.alert_manager.on_event)
+        self.provider_manager.event_received.connect(self.rule_engine.on_event)
+        self.provider_manager.event_received.connect(self._send_to_overlay)
+        self.provider_manager.event_received.connect(self.stats_manager.on_event)
+        self.provider_manager.event_received.connect(self.timer_manager.on_event)
 
         self.pages = {}
         for idx, name in enumerate(self.MODULES):
@@ -154,6 +181,8 @@ class MainWindow(QMainWindow):
                 self.pages[idx] = self.statistics_page
             elif idx == 9:
                 self.pages[idx] = self.settings_page
+            elif idx == 10:
+                self.pages[idx] = self.timer_page
             else:
                 self.pages[idx] = PlaceholderPage(f"{name} - En desarrollo")
             self.stack.addWidget(self.pages[idx])
@@ -177,8 +206,15 @@ class MainWindow(QMainWindow):
 
         logger.info("MainWindow inicializada")
 
-    def _load_stylesheet(self):
-        qss_path = get_resource_path(os.path.join("app", "ui", "styles", "main.qss"))
+    def _load_stylesheet(self, theme_file=None):
+        """Carga el QSS del tema indicado o el guardado en SQLite."""
+        if theme_file is None:
+            theme_file = "main.qss"
+            try:
+                theme_file = self.database.get_setting("theme", "main.qss")
+            except Exception:
+                pass
+        qss_path = get_resource_path(os.path.join("app", "ui", "styles", theme_file))
         try:
             with open(qss_path, "r", encoding="utf-8") as f:
                 self.setStyleSheet(f.read())
@@ -190,12 +226,15 @@ class MainWindow(QMainWindow):
             self.stack.setCurrentIndex(module_idx)
         self.selected_module = module_idx
 
-    def _on_connection_state(self, state: str):
-        if state == "conectado" and self.stats_manager:
-            self.stats_manager.start_session(self._current_streamer or "")
-        elif state in ("desconectado", "stream_offline", "transmision_finalizada", "error", "device_blocked") and self.stats_manager:
+    def _on_any_connected_changed(self, any_connected: bool):
+        if any_connected and self.stats_manager:
+            connected = self.provider_manager.get_connected_platforms()
+            label = self._current_streamer or ", ".join(connected)
+            self.stats_manager.start_session(label)
+        elif not any_connected and self.stats_manager:
             self.stats_manager.end_session()
 
+    def _on_connection_state(self, state: str):
         if hasattr(self.top_bar, "status_label") and hasattr(self.top_bar, "status_indicator"):
             colors = {
                 "conectando": "#ff9800",
@@ -252,9 +291,11 @@ class MainWindow(QMainWindow):
         logger.info("MainWindow cerrando...")
         try:
             self.stats_manager.end_session()
+            self.timer_manager.shutdown()
             self.tts_manager.shutdown()
             self.database.close()
             try:
+                asyncio.ensure_future(self.provider_manager.disconnect_all())
                 asyncio.ensure_future(self.overlay_server.stop())
             except Exception:
                 pass

@@ -3,7 +3,8 @@
 Cuando llega un evento (follow, gift, like, share), el AlertManager:
 1. Busca la configuración de alerta para ese tipo de evento
 2. Si hay sonido configurado, lo reproduce
-3. Registra el evento en el historial (Fase 11)
+3. Si no hay sonido configurado, usa el sonido "bip.wav" por defecto
+4. Registra el evento en el historial (Fase 11)
 
 La voz NO se usa en alertas (solo en comentarios vía TtsManager).
 """
@@ -65,14 +66,13 @@ class AlertManager(QObject):
 
     def on_event(self, event: dict):
         ev_type = event.get("type", "")
-        if ev_type not in ("follower", "gift", "like", "share"):
+        if ev_type not in ("follower", "gift", "like", "share", "subscription", "raid", "cheer"):
             return
 
         cfg = self.get_config(ev_type)
 
-        # Si no hay sonido configurado, no hacer nada
-        if not cfg.get("sound_file"):
-            return
+        # Sonido: si no hay configurado, usar bip.wav por defecto
+        sound_file = cfg.get("sound_file") or "bip.wav"
 
         # Cooldown para likes
         if ev_type == "like":
@@ -84,6 +84,6 @@ class AlertManager(QObject):
 
         # Sonido
         if self.sound_manager:
-            self.sound_manager.play(cfg.get("sound_file"), volume=cfg.get("volume", 1.0))
+            self.sound_manager.play(sound_file, volume=cfg.get("volume", 1.0))
 
         self.alert_triggered.emit(event)

@@ -11,6 +11,9 @@
             --follower-color: #81c784;
             --gift-color: #ff9800;
             --share-color: #81a1ff;
+            --subscription-color: #9146ff;
+            --raid-color: #f44336;
+            --cheer-color: #53fc18;
         }
         html, body {
             margin: 0; padding: 0; background: transparent;
@@ -41,12 +44,31 @@
         .notification.follower { border: 2px solid var(--follower-color); }
         .notification.gift { border: 2px solid var(--gift-color); }
         .notification.share { border: 2px solid var(--share-color); }
+        .notification.subscription { border: 2px solid var(--subscription-color); }
+        .notification.raid { border: 2px solid var(--raid-color); }
+        .notification.cheer { border: 2px solid var(--cheer-color); }
+
+        .plat-badge {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+        .plat-badge.tiktok { background: #ff2c55; color: #fff; }
+        .plat-badge.twitch { background: #9146ff; color: #fff; }
+        .plat-badge.kick { background: #53fc18; color: #111; }
 
         .icon { font-size: 42px; margin-bottom: 6px; }
         .title { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
         .notification.follower .title { color: var(--follower-color); }
         .notification.gift .title { color: var(--gift-color); }
         .notification.share .title { color: var(--share-color); }
+        .notification.subscription .title { color: var(--subscription-color); }
+        .notification.raid .title { color: var(--raid-color); }
+        .notification.cheer .title { color: var(--cheer-color); }
 
         .username { font-size: 22px; font-weight: bold; color: var(--username-color); }
         .extra { font-size: 18px; margin-top: 4px; color: var(--follower-color); }
@@ -64,15 +86,16 @@
     <div id="container"></div>
     <script>
         const params = new URLSearchParams(window.location.search);
-        const showParam = params.get('show') || 'follower,gift,share';
+        const showParam = params.get('show') || 'follower,gift,share,subscription,raid,cheer';
         const showZones = showParam.split(',').map(s => s.trim()).filter(Boolean);
+        const platParam = params.get('platform');
+        const allowedPlatforms = platParam ? platParam.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : null;
 
-        // Duración de cada notificación en ms (configurable con ?duration=3000)
         const durationParam = params.get('duration');
         const DURATION_MS = durationParam ? parseInt(durationParam, 10) : 3000;
         const FADE_MS = 400;
 
-        // Cola de notificaciones
+        const SUPPORTED = new Set(['follower', 'gift', 'share', 'subscription', 'raid', 'cheer']);
         const queue = [];
         let showing = false;
 
@@ -81,8 +104,10 @@
         ws.onmessage = (e) => {
             try {
                 const event = JSON.parse(e.data);
+                const platform = (event.platform || '').toLowerCase();
+                if (allowedPlatforms && platform && !allowedPlatforms.includes(platform)) return;
                 if (!showZones.includes(event.type)) return;
-                if (event.type === 'follower' || event.type === 'gift' || event.type === 'share') {
+                if (SUPPORTED.has(event.type)) {
                     queue.push(event);
                     processQueue();
                 }
@@ -90,17 +115,14 @@
         };
 
         function processQueue() {
-            if (showing) return;
-            if (queue.length === 0) return;
+            if (showing || queue.length === 0) return;
             showing = true;
-            const event = queue.shift();
-            showNotification(event);
+            showNotification(queue.shift());
         }
 
         function showNotification(event) {
             const container = document.getElementById('container');
-
-            // Crear el div
+            const platform = (event.platform || '').toLowerCase();
             const div = document.createElement('div');
             div.className = `notification ${event.type}`;
 
@@ -116,29 +138,39 @@
             } else if (event.type === 'share') {
                 icon = '🔗';
                 title = '¡Compartió el stream!';
+            } else if (event.type === 'subscription') {
+                icon = '⭐';
+                title = '¡Nueva suscripción!';
+                if (event.gift_count > 1) extra = `${event.gift_count} meses`;
+            } else if (event.type === 'raid') {
+                icon = '🚀';
+                title = '¡Raid entrante!';
+                extra = `${event.gift_count || 0} viewers`;
+            } else if (event.type === 'cheer') {
+                icon = '💎';
+                title = '¡Bits recibidos!';
+                extra = `${event.gift_count || 0} bits`;
             }
 
+            const platHtml = platform ? `<div class="plat-badge ${platform}">${esc(platform)}</div>` : '';
             const extraHtml = extra ? `<div class="extra">${esc(extra)}</div>` : '';
             div.innerHTML = `
+                ${platHtml}
                 <div class="icon">${icon}</div>
                 <div class="title">${esc(title)}</div>
                 <div class="username">${esc(event.username || 'alguien')}</div>
                 ${extraHtml}
             `;
 
-            // Añadir al contenedor (si había una, la quitamos)
             container.innerHTML = '';
             container.appendChild(div);
 
-            // Después de DURATION_MS, hacer fadeOut y pasar a la siguiente
             setTimeout(() => {
                 div.classList.add('exit');
                 setTimeout(() => {
-                    if (container.contains(div)) {
-                        container.removeChild(div);
-                    }
+                    if (container.contains(div)) container.removeChild(div);
                     showing = false;
-                    processQueue();  // siguiente
+                    processQueue();
                 }, FADE_MS);
             }, DURATION_MS);
         }

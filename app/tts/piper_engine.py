@@ -88,8 +88,13 @@ class PiperEngine:
         if voice_config:
             cfg.update(voice_config)
 
+        # Buscar piper.exe empaquetado; si no, usar el del PATH
+        piper_exe = get_resource_path(os.path.join("assets", "piper", "piper.exe"))
+        if not os.path.isfile(piper_exe):
+            piper_exe = "piper"
+
         cmd = [
-            "piper",
+            piper_exe,
             "-m", cfg["model"],
             "--output-raw",
             "--length-scale", str(cfg["length_scale"]),
@@ -101,12 +106,17 @@ class PiperEngine:
             cmd.extend(["--speaker", str(cfg["speaker"])])
 
         try:
+            creationflags = 0
+            if os.name == "nt":
+                creationflags = subprocess.CREATE_NO_WINDOW
+
             proc = subprocess.run(
                 cmd,
                 input=text.encode("utf-8"),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 timeout=30,
+                creationflags=creationflags,
             )
             if proc.returncode != 0:
                 print(f"[PiperEngine] error: {proc.stderr.decode('utf-8', errors='ignore')[:200]}")

@@ -1,76 +1,119 @@
-"""Página de Conexión TikTok LIVE - Fase 12.
+"""Página de Conexión multi-plataforma (TikTok, Twitch, Kick).
 
-Integra la UI con TikTokProvider (qasync).
-Emite signals para que main_window actualice el top bar.
-Al desconectar, limpia la cola TTS y detiene la reproducción.
+Cada plataforma tiene su propio campo de usuario, botones Conectar/Desconectar
+y estado visual independiente, usando ProviderManager.
 """
 
+import asyncio
+
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QFrame
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QFrame, QGroupBox
 )
 from PySide6.QtCore import Qt, Signal
 
+from app.providers.provider_manager import ProviderManager
 from app.providers.tiktok.tiktok_provider import TikTokProvider
+from app.providers.twitch.twitch_provider import TwitchProvider
+from app.providers.kick.kick_provider import KickProvider
+
+PLATFORM_META = [
+    ("tiktok", "TikTok LIVE", "#ff2c55", "Usuario sin @ (ej: midonadofan)"),
+    ("twitch", "Twitch", "#9146ff", "Nombre del canal (ej: ibai)"),
+    ("kick", "Kick", "#53fc18", "Canal o chatroom_id numérico"),
+]
+
+STATE_LABELS = {
+    "conectando": ("Conectando...", "#ff9800"),
+    "conectado": ("Conectado", "#4caf50"),
+    "desconectado": ("Desconectado", "#bfbfbf"),
+    "stream_offline": ("Stream offline", "#f44336"),
+    "transmision_finalizada": ("Transmisión finalizada", "#ff9800"),
+    "error": ("Error", "#f44336"),
+    "device_blocked": ("Bloqueado (reintenta luego o usa ID)", "#f44336"),
+}
 
 
 class ConnectionPage(QWidget):
-    """Página de conexión con TikTok LIVE."""
+    """Página de conexión con barras independientes para TikTok, Twitch y Kick."""
 
     connection_state_changed = Signal(str)
     connection_username_changed = Signal(str)
     event_received = Signal(dict)
 
-    def __init__(self, tts_manager=None, parent=None):
+    def __init__(self, tts_manager=None, provider_manager: ProviderManager | None = None, parent=None):
         super().__init__(parent)
-        self.provider = TikTokProvider()
         self.tts_manager = tts_manager
-        self._is_connecting = False
-        self._current_username = ""
+        if provider_manager is None:
+            provider_manager = ProviderManager()
+            provider_manager.register_provider("tiktok", TikTokProvider())
+            provider_manager.register_provider("twitch", TwitchProvider())
+            provider_manager.register_provider("kick", KickProvider())
+        self.provider_manager = provider_manager
+        self._widgets: dict[str, dict] = {}
+        self._usernames: dict[str, str] = {}
 
-        self.provider.connection_state_changed.connect(self._on_state)
-        self.provider.event_received.connect(self._on_event)
+        self.provider_manager.platform_state_changed.connect(self._on_platform_state)
+        self.provider_manager.event_received.connect(self._on_event)
 
         self._build_ui()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(40, 40, 40, 40)
-        layout.setSpacing(15)
+        layout.setContentsMargins(32, 24, 32, 24)
+        layout.setSpacing(12)
 
-        title = QLabel("Conexión a TikTok LIVE")
+        title = QLabel("Conexiones")
         title.setStyleSheet("color: #e0e0e0; font-size: 22px; font-weight: bold;")
         layout.addWidget(title)
 
-        desc = QLabel("Introduce el nombre de usuario de la transmisión (sin @).")
+        desc = QLabel("Conecta una o varias plataformas al mismo tiempo. Cada una usa su propio usuario.")
         desc.setStyleSheet("color: #bfbfbf; font-size: 13px;")
         layout.addWidget(desc)
 
-        row = QHBoxLayout()
+        for key, label, color, placeholder in PLATFORM_META:
+            box = QGroupBox(label)
+            box.setStyleSheet(
+                f"QGroupBox {{ font-weight: bold; color: {color}; border: 1px solid #3e3e42; "
+                f"border-radius: 6px; margin-top: 8px; padding: 10px 12px 8px 12px; }}"
+                f"QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; }}"
+            )
+            vbox = QVBoxLayout(box)
+            vbox.setSpacing(6)
 
-        self.username_input = QLineEdit()
-        self.username_input.setPlaceholderText("ej: midonadofan")
-        self.username_input.setFixedHeight(36)
-        self.username_input.returnPressed.connect(self._on_connect_clicked)
-        row.addWidget(self.username_input, 1)
+            row = QHBoxLayout()
+            inp = QLineEdit()
+            inp.setPlaceholderText(placeholder)
+            inp.setFixedHeight(34)
+            inp.returnPressed.connect(lambda p=key: self._on_connect_clicked(p))
+            row.addWidget(inp, 1)
 
-        self.connect_btn = QPushButton("Conectar")
-        self.connect_btn.setFixedHeight(36)
-        self.connect_btn.setFixedWidth(120)
-        self.connect_btn.clicked.connect(self._on_connect_clicked)
-        row.addWidget(self.connect_btn)
+            btn_connect = QPushButton("Conectar")
+            btn_connect.setFixedHeight(34)
+            btn_connect.setFixedWidth(110)
+            btn_connect.clicked.connect(lambda _=False, p=key: self._on_connect_clicked(p))
+            row.addWidget(btn_connect)
 
-        self.disconnect_btn = QPushButton("Desconectar")
-        self.disconnect_btn.setFixedHeight(36)
-        self.disconnect_btn.setFixedWidth(120)
-        self.disconnect_btn.clicked.connect(self._on_disconnect_clicked)
-        self.disconnect_btn.setEnabled(False)
-        row.addWidget(self.disconnect_btn)
+            btn_disconnect = QPushButton("Desconectar")
+            btn_disconnect.setFixedHeight(34)
+            btn_disconnect.setFixedWidth(110)
+            btn_disconnect.setEnabled(False)
+            btn_disconnect.clicked.connect(lambda _=False, p=key: self._on_disconnect_clicked(p))
+            row.addWidget(btn_disconnect)
 
-        layout.addLayout(row)
+            vbox.addLayout(row)
 
-        self.state_label = QLabel("Estado: Desconectado")
-        self.state_label.setStyleSheet("color: #bfbfbf; font-size: 14px;")
-        layout.addWidget(self.state_label)
+            state_lbl = QLabel("Estado: Desconectado")
+            state_lbl.setStyleSheet("color: #bfbfbf; font-size: 12px;")
+            vbox.addWidget(state_lbl)
+
+            self._widgets[key] = {
+                "input": inp,
+                "connect": btn_connect,
+                "disconnect": btn_disconnect,
+                "state": state_lbl,
+            }
+            layout.addWidget(box)
 
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
@@ -88,136 +131,83 @@ class ConnectionPage(QWidget):
         )
         self.event_log.setAlignment(Qt.AlignTop | Qt.AlignLeft)
         self.event_log.setWordWrap(True)
-        self.event_log.setMinimumHeight(200)
+        self.event_log.setMinimumHeight(140)
         layout.addWidget(self.event_log, 1)
 
-    # --- Handlers de UI ---
+    # --- Acciones ---
 
-    def _on_connect_clicked(self):
-        if self._is_connecting:
+    def _on_connect_clicked(self, platform: str):
+        w = self._widgets.get(platform)
+        if not w:
             return
-        username = self.username_input.text().strip()
+        username = w["input"].text().strip().lstrip("@#")
         if not username:
-            self.state_label.setText("Estado: Introduce un username")
-            self.state_label.setStyleSheet("color: #f44336; font-size: 14px;")
+            w["state"].setText("Estado: Introduce un usuario o canal")
+            w["state"].setStyleSheet("color: #f44336; font-size: 12px;")
             return
-        if username.startswith("@"):
-            username = username[1:]
 
-        self._current_username = username
-        self._is_connecting = True
-        self.connect_btn.setEnabled(False)
+        self._usernames[platform] = username
+        w["connect"].setEnabled(False)
+        asyncio.ensure_future(self._do_connect(platform, username))
 
-        import asyncio
-        asyncio.ensure_future(self._do_connect(username))
-
-    async def _do_connect(self, username: str):
+    async def _do_connect(self, platform: str, username: str):
+        w = self._widgets.get(platform)
         try:
-            ok = await self.provider.start(username)
-            if not ok:
-                self._is_connecting = False
-                self.connect_btn.setEnabled(True)
+            ok = await self.provider_manager.connect_platform(platform, username)
+            if not ok and w:
+                w["connect"].setEnabled(True)
         except Exception as e:
-            self._is_connecting = False
-            self.connect_btn.setEnabled(True)
-            self.state_label.setText(f"Estado: Error - {e}")
+            if w:
+                w["connect"].setEnabled(True)
+                w["state"].setText(f"Estado: Error - {e}")
+                w["state"].setStyleSheet("color: #f44336; font-size: 12px;")
 
-    def _on_disconnect_clicked(self):
-        import asyncio
-        asyncio.ensure_future(self._do_disconnect())
+    def _on_disconnect_clicked(self, platform: str):
+        asyncio.ensure_future(self._do_disconnect(platform))
 
-    async def _do_disconnect(self):
-        if self.tts_manager:
+    async def _do_disconnect(self, platform: str):
+        await self.provider_manager.disconnect_platform(platform)
+        if not self.provider_manager.any_connected() and self.tts_manager:
             try:
                 self.tts_manager.clear_queue()
                 self.tts_manager.stop_speaking()
             except Exception:
                 pass
-        await self.provider.stop()
 
-    # --- Handlers de señales del provider ---
+    # --- Señales ---
 
-    def _on_state(self, state: str):
-        self._is_connecting = (state == "conectando")
+    def _on_platform_state(self, platform: str, state: str):
+        w = self._widgets.get(platform)
+        if w:
+            text, color = STATE_LABELS.get(state, (state, "#bfbfbf"))
+            w["state"].setText(f"Estado: {text}")
+            w["state"].setStyleSheet(f"color: {color}; font-size: 12px;")
+            if state in ("conectando", "conectado"):
+                w["connect"].setEnabled(False)
+                w["disconnect"].setEnabled(True)
+                w["input"].setEnabled(False)
+            else:
+                w["connect"].setEnabled(True)
+                w["disconnect"].setEnabled(False)
+                w["input"].setEnabled(True)
 
-        if state == "conectando":
-            self.state_label.setText("Estado: Conectando...")
-            self.state_label.setStyleSheet("color: #ff9800; font-size: 14px;")
-            self.connect_btn.setEnabled(False)
-            self.disconnect_btn.setEnabled(True)
-            self.username_input.setEnabled(False)
-
-        elif state == "conectado":
-            self.state_label.setText("Estado: Conectado")
-            self.state_label.setStyleSheet("color: #4caf50; font-size: 14px;")
-            self.connect_btn.setEnabled(False)
-            self.disconnect_btn.setEnabled(True)
-            self.username_input.setEnabled(False)
-            self.connection_username_changed.emit(self._current_username)
-
-        elif state == "desconectado":
-            self.state_label.setText("Estado: Desconectado")
-            self.state_label.setStyleSheet("color: #bfbfbf; font-size: 14px;")
-            self.connect_btn.setEnabled(True)
-            self.disconnect_btn.setEnabled(False)
-            self.username_input.setEnabled(True)
+        connected = self.provider_manager.get_connected_platforms()
+        if connected:
+            summary = ", ".join(f"{p.upper()}: {self._usernames.get(p, '')}" for p in connected)
+            self.connection_username_changed.emit(summary)
+            self.connection_state_changed.emit("conectado")
+        else:
             self.connection_username_changed.emit("")
-            if self.tts_manager:
-                try:
-                    self.tts_manager.clear_queue()
-                    self.tts_manager.stop_speaking()
-                except Exception:
-                    pass
-
-        elif state == "stream_offline":
-            self.state_label.setText("Estado: El streamer no está en vivo")
-            self.state_label.setStyleSheet("color: #f44336; font-size: 14px;")
-            self.connect_btn.setEnabled(True)
-            self.disconnect_btn.setEnabled(False)
-            self.username_input.setEnabled(True)
-            self.connection_username_changed.emit("")
-            if self.tts_manager:
-                try:
-                    self.tts_manager.clear_queue()
-                    self.tts_manager.stop_speaking()
-                except Exception:
-                    pass
-
-        elif state == "transmision_finalizada":
-            self.state_label.setText("Estado: Transmisión finalizada")
-            self.state_label.setStyleSheet("color: #ff9800; font-size: 14px;")
-            self.connect_btn.setEnabled(True)
-            self.disconnect_btn.setEnabled(False)
-            self.username_input.setEnabled(True)
-            self.connection_username_changed.emit("")
-            if self.tts_manager:
-                try:
-                    self.tts_manager.clear_queue()
-                    self.tts_manager.stop_speaking()
-                except Exception:
-                    pass
-
-        elif state == "error":
-            self.state_label.setText("Estado: Error")
-            self.state_label.setStyleSheet("color: #f44336; font-size: 14px;")
-            self.connect_btn.setEnabled(True)
-            self.disconnect_btn.setEnabled(False)
-            self.username_input.setEnabled(True)
-            self.connection_username_changed.emit("")
-
-        elif state == "device_blocked":
-            self.state_label.setText("Estado: Bloqueado por TikTok (espera unos minutos)")
-            self.state_label.setStyleSheet("color: #f44336; font-size: 14px;")
-            self.connect_btn.setEnabled(True)
-            self.disconnect_btn.setEnabled(False)
-            self.username_input.setEnabled(True)
-            self.connection_username_changed.emit("")
-
-        self.connection_state_changed.emit(state)
+            if state == "conectando":
+                self.connection_state_changed.emit("conectando")
+            else:
+                self.connection_state_changed.emit(state)
 
     def _on_event(self, event: dict):
         self.event_received.emit(event)
 
+        platform = (event.get("platform") or "").upper()
+        prefix = f"[{platform}] " if platform else ""
         ev_type = event.get("type", "?")
         username = event.get("username", "")
         msg = event.get("message", "") or ""
@@ -226,17 +216,23 @@ class ConnectionPage(QWidget):
         likes = event.get("likes_count")
 
         if ev_type == "comment":
-            line = f"[CHAT] {username}: {msg}"
+            line = f"{prefix}[CHAT] {username}: {msg}"
         elif ev_type == "gift":
-            line = f"[GIFT] {username} envió {gift_name} x{gift_count}"
+            line = f"{prefix}[GIFT] {username} envió {gift_name} x{gift_count}"
         elif ev_type == "like":
-            line = f"[LIKE] {username} dio {likes} likes"
+            line = f"{prefix}[LIKE] {username} dio {likes} likes"
         elif ev_type == "follower":
-            line = f"[FOLLOW] {username} te siguió"
+            line = f"{prefix}[FOLLOW] {username} te siguió"
         elif ev_type == "share":
-            line = f"[SHARE] {username} compartió"
+            line = f"{prefix}[SHARE] {username} compartió"
+        elif ev_type == "subscription":
+            line = f"{prefix}[SUB] {username} se suscribió ({gift_count}m)"
+        elif ev_type == "raid":
+            line = f"{prefix}[RAID] {username} trajo {gift_count} viewers"
+        elif ev_type == "cheer":
+            line = f"{prefix}[BITS] {username} envió {gift_count} bits: {msg}"
         else:
-            line = f"[{ev_type.upper()}] {username}"
+            line = f"{prefix}[{ev_type.upper()}] {username}"
 
         current = self.event_log.text()
         if current == "Esperando eventos...":

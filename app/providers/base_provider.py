@@ -30,6 +30,8 @@ class _QABCMeta(type(QObject), abc.ABCMeta):
 class BaseProvider(QObject, metaclass=_QABCMeta):
     """Clase base para proveedores."""
 
+    platform: str = ""
+
     connection_state_changed = Signal(str)
     event_received = Signal(dict)
 

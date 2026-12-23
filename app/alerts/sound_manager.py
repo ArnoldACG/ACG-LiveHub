@@ -108,6 +108,9 @@ class SoundManager(QObject):
         try:
             self._current_sound = file_name
             self._audio_output.setVolume(max(0.0, min(1.0, volume)))
+            # Reset del player para permitir reproducciones repetidas
+            self._player.stop()
+            self._player.setSource(QUrl())
             self._player.setSource(QUrl.fromLocalFile(os.path.abspath(path)))
             self._player.play()
             return True
